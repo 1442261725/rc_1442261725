@@ -1,0 +1,49 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: notification-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: notification_db
+    ports:
+      - "55432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - notification-network
+
+  # Optional: Run integration tests in a container
+  integration-test:
+    image: golang:1.22-alpine
+    container_name: notification-integration-test
+    working_dir: /app
+    volumes:
+      - .:/app
+    environment:
+      TEST_POSTGRES_DSN: "host=postgres port=5432 user=postgres password=postgres dbname=notification_db sslmode=disable"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: >
+      sh -c "
+        apk add --no-cache git &&
+        go test ./internal/repository/sql/... -v
+      "
+    networks:
+      - notification-network
+
+volumes:
+  postgres_data:
+
+networks:
+  notification-network:
+    driver: bridge

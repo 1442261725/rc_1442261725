@@ -1,0 +1,40 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(dir:*)",
+      "Bash(go build:*)",
+      "Bash(go test:*)",
+      "Bash(docker-compose ps:*)",
+      "Bash(docker-compose up:*)",
+      "Bash(timeout 60 sleep 15)",
+      "Bash(docker-compose down:*)",
+      "Bash(netstat -ano)",
+      "Bash(findstr :5672)",
+      "Bash(tasklist)",
+      "Bash(findstr 23880)",
+      "Bash(findstr postgres:*)",
+      "Bash(findstr :55432)",
+      "Bash(docker exec:*)",
+      "Bash(docker restart:*)",
+      "Bash(PGPASSWORD=postgres psql -h localhost -p 55432 -U postgres -c \"SELECT 1;\")",
+      "Bash(TEST_POSTGRES_DSN=\"host=localhost port=55432 user=postgres password=postgres dbname=notification_db sslmode=disable\" go test ./internal/repository/sql/... -v -run TestRepositoryCreateAndGet)",
+      "Bash(sed:*)",
+      "Bash(rm:*)",
+      "Bash(go mod:*)",
+      "Bash(go clean:*)",
+      "Bash(go run:*)",
+      "Bash(curl -s http://localhost:8080/metrics)",
+      "Bash(curl:*)",
+      "Bash(Start-Sleep -Seconds 3)",
+      "Bash(Start-Sleep -Seconds 5)",
+      "Bash(docker stop:*)",
+      "Bash(docker rm:*)",
+      "Bash(docker run:*)",
+      "Bash(Get-Content -Raw grafana-dashboard.json)",
+      "Bash(ConvertFrom-Json)",
+      "Bash(Select-Object -ExpandProperty panels)",
+      "Bash(docker cp:*)",
+      "Bash(bash stress_test.sh)"
+    ]
+  }
+}

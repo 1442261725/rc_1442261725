@@ -1,0 +1,33 @@
+# Go
+.cache/
+.config/
+.dev/
+.go/
+.gocache/
+.gomodcache/
+.home/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Environment
+.env
+.env.local
