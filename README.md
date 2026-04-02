@@ -257,7 +257,7 @@ ACCEPTED → QUEUED → PROCESSING → SUCCESS
 | 方案 | 优势 | 劣势 | 使用场景 |
 |------|------|------|---------|
 | 内存队列 | 零依赖、开箱即用、性能高 | 服务重启消息丢失、无法多实例共享 | 开发/测试 |
-| RabbitMQ | 消息持久化、高可用、支持 Ack/Nack | 需要额外部署、运维复杂 | 不选 |
+| RabbitMQ | 消息持久化、高可用、支持 Ack/Nack | 需要额外部署、运维复杂 | 已移除 |
 | 数据库队列 | 零额外依赖、利用 DB 事务保证、支持多实例共享 | 轮询有延迟、DB 压力较大 | 生产环境 |
 
 **决策依据**：
@@ -575,9 +575,46 @@ curl http://localhost:8080/metrics
 | `notification_retry_total` | 重试次数 |
 | `notification_dead_letter_total` | 死信数量 |
 
+### 6.3 Grafana 监控面板
+
+项目提供完整的 Grafana 监控面板，包括以下可视化：
+
+| 面板 | 说明 |
+|------|------|
+| 请求速率 | intake 请求速率、接受任务速率 |
+| 投递成功率 | 成功/失败/重试/死信趋势 |
+| 延迟分布 | p50/p95/p99 投递延迟 |
+| 供应商对比 | 各供应商的投递表现 |
+| 队列状态 | 当前积压任务数 |
+
+**导入方式**：
+
+```bash
+# Prometheus 数据源配置
+# 编辑 deploy/prometheus.yml 后启动 Prometheus
+
+# 方式 1：通过配置文件自动导入
+# 将 deploy/grafana-dashboard.json 放置于 Grafana dashboards 目录
+# 配置 deploy/grafana-dashboard-provider.yml 自动加载
+
+# 方式 2：通过 API 导入
+curl -X POST http://localhost:3000/api/dashboards/import \
+  -u admin:admin \
+  -H "Content-Type: application/json" \
+  -d @deploy/grafana-dashboard-import.json
+```
+
+**Prometheus 配置**：
+-  scrape 地址：`http://host.docker.internal:8080/metrics`
+-  scrape 间隔：5 秒
+
+**Grafana 数据源**：
+-  类型：Prometheus
+-  URL：`http://host.docker.internal:9090`
+
 ---
 
-## 七、AI 使用说明
+## 八、AI 使用说明
 
 本项目在设计和实现过程中广泛使用了 AI 辅助工具（Claude Code）。
 
