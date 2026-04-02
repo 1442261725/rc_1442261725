@@ -54,10 +54,10 @@
 
 | 问题 | 描述 | 解决方案 | 涉及代码 |
 |------|------|----------|----------|
-| **消息丢失** | 服务崩溃可能导致内存中消息丢失 | 持久化存储（PostgreSQL）+ 消息队列持久化 | `internal/repository/sql/repository.go` |
-| **重复消费** | 消息队列可能因 Ack 失败重复投递 | Worker 总是 Ack，由 Executor 负责状态机转换，避免重复处理 | `internal/worker/worker.go` 第 108-124 行 |
+| **消息丢失** | 服务崩溃可能导致内存中消息丢失 | 持久化存储（PostgreSQL）+ 数据库状态机 | `internal/repository/sql/repository.go` |
+| **重复消费** | 数据库轮询可能重复获取任务 | Worker 总是 Ack，由 Executor 负责状态机转换，避免重复处理 | `internal/worker/worker.go` 第 108-124 行 |
 | **状态不一致** | DB 写入成功但入队失败，或 Worker 崩溃 | StuckTaskScanner 定期扫描超时任务并恢复 | `internal/scanner/stuck_task_scanner.go` |
-| **可观测性** | 需要监控投递状态和系统健康 | Prometheus 指标 + 健康检查接口 | `internal/observability/metrics` |
+| **可观测性** | 需要监控投递状态和系统健康 | Prometheus 指标 + Grafana 面板 + 健康检查接口 | `internal/observability/metrics` |
 
 ---
 
@@ -485,16 +485,10 @@ func TestServiceCreateIsIdempotentAndQueuesOnce(t *testing.T) {
 
 | 边界场景 | 测试方法 | 验证点 |
 |---------|---------|-------|
-| 队列满 | 持续入队直到达到容量上限 | 阻塞或拒绝 |
-| 空队列出队 | 从空队列 Dequeue | 阻塞等待 |
-| Nack(false) | 拒绝消息且 requeue=false | 消息丢失（预期行为） |
-| Nack(true) | 拒绝消息且 requeue=true | 重新入队 |
-| 队列满 | 持续入队直到达到容量上限 | 阻塞或拒绝 |
-| 空队列出队 | 从空队列 Dequeue | 阻塞等待 |
-| Nack(false) | 拒绝消息且 requeue=false | 消息丢失（预期行为） |
-| Nack(true) | 拒绝消息且 requeue=true | 重新入队 |
+| 多 Worker 并发 | 多个 Worker 同时轮询 | `FOR UPDATE SKIP LOCKED` 防止重复处理 |
+| 重试延迟 | 验证 RETRY_WAIT 状态任务的 next_retry_at | 到期后正确重投 |
 
-#### 6.3.4 AI 辅助的边界发现
+#### 6.2.4 AI 辅助的边界发现
 
 通过与 AI 探讨，发现并补充了以下边界测试：
 
@@ -506,9 +500,9 @@ func TestServiceCreateIsIdempotentAndQueuesOnce(t *testing.T) {
    - AI 建议：StuckTaskScanner 扫描并恢复
    - 测试验证：5 分钟后自动重投
 
-3. **Retry Forwarder 入队失败**：主队列满
-   - AI 建议：Nack(true) 重新入队到重试队列
-   - 测试验证：消息不丢失
+3. **数据库写入失败**：Repository 层异常处理
+   - AI 建议：统一 error 返回，由上层决定重试策略
+   - 测试验证：错误正确传递到调用方
 
 ### 6.4 安全性测试
 
@@ -539,8 +533,12 @@ func TestServiceCreateIsIdempotentAndQueuesOnce(t *testing.T) {
 # 运行所有测试
 go test ./...
 
+# 运行集成测试（需要 PostgreSQL）
+go test ./internal/integration -v
+go test ./internal/repository/sql -v
+
 # 运行压力测试
-go test ./internal/stress -v
+./stress_test.sh
 
 # 运行特定测试
 go test ./internal/service/intake -run TestServiceCreateIsIdempotentAndQueuesOnce
@@ -549,6 +547,14 @@ go test ./internal/service/intake -run TestServiceCreateIsIdempotentAndQueuesOnc
 go test ./... -coverprofile=coverage.out
 go tool cover -html=coverage.out
 ```
+
+**集成测试说明**：
+
+| 测试类型 | 说明 | 运行条件 |
+|---------|------|---------|
+| 单元测试 | 内存 Repository，零依赖 | 直接运行 |
+| 集成测试 | PostgreSQL 持久化 | 需要运行 `docker-compose up -d postgres` |
+| 压力测试 | 650 个通知投递 | 需要启动服务 + PostgreSQL |
 
 ---
 
